@@ -42,6 +42,8 @@ dependencies:
   # needs a backend, so it works now and stays useful once the database and
   # IoT side are connected.
   shared_preferences: ^2.3.2
+  image_picker: ^1.1.2
+  path_provider: ^2.1.5
 
   # UI click sounds, the splash whooshes and the looping ambient bed.
   # The app still runs if any audio file is missing - taps fall back to the
@@ -51,6 +53,13 @@ dependencies:
   firebase_auth: ^6.6.1
   cloud_firestore: ^6.9.0
   http: ^1.6.0
+  flutter_blue_plus: ^2.3.14
+  firebase_database: ^12.6.0
+  # QR scanner for "Link web dashboard" (scan the code the website shows).
+  mobile_scanner: ^7.2.1
+  # Gemini through Firebase AI Logic: recognises a plant from a photo and
+  # writes its care guide ("Add your own plant").
+  firebase_ai: ^3.12.1
 
 dev_dependencies:
   flutter_test:

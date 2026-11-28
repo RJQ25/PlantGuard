@@ -92,3 +92,19 @@ android/key.properties
 api_keys.dart
 **/service-account*.json
 **/serviceAccountKey*.json
+
+# Gradle's build output. Flutter's default .gitignore only covers /build/ at
+# the repo root, so this one slips through and is large.
+/android/build/
+
+# Board-side Firebase config, same arrangement as lib/otp_config.dart.
+firmware/**/firebase_config.h
+
+# local build helper output
+.pgbuild/
+PlantGuard.apk
+BUILD_PLANTGUARD.bat
+test/shots/
+
+# Java install (has a 146 MB file, over GitHub's 100 MB limit). Kept on the PC only.
+lib/oracleJdk-27/

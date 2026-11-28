@@ -1,0 +1,32 @@
+// ===========================================================================
+//  TEMPLATE - copy to firebase_config.h and fill in.
+//
+//      Windows:  copy firebase_config.h.example firebase_config.h
+//
+//  The real firebase_config.h is gitignored, same arrangement as
+//  lib/otp_config.dart. These are not secrets in the classic sense (the same
+//  values ship inside your APK), but the repo is public and there is no
+//  reason to hand anyone your project id and web key.
+// ===========================================================================
+#pragma once
+
+// Firebase Console -> Project settings -> General -> Web API Key.
+// Same value as "apiKey" in lib/firebase_options.dart.
+#define FB_API_KEY "PASTE_WEB_API_KEY"
+
+// Realtime Database -> the URL at the top of the Data tab. NO trailing slash.
+// Looks like: https://plantguard-27d5f-default-rtdb.asia-southeast1.firebasedatabase.app
+#define FB_DB_URL "PASTE_DATABASE_URL"
+
+// ---------------------------------------------------------------------
+// WI-FI FALLBACK  (optional - leave blank to use app pairing instead)
+//
+// Type your home network here and the board joins it at boot without the
+// phone. Useful when BLE pairing is misbehaving, and as a way to prove
+// whether the credentials themselves are good: if the board joins with
+// these and NOT via the app, the problem is the handover, not your router.
+//
+// Bluetooth pairing still works and overrides this once used.
+// ---------------------------------------------------------------------
+#define WIFI_SSID ""
+#define WIFI_PASS ""

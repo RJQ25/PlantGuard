@@ -1,0 +1,1259 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import 'activity_log.dart';
+import 'app_drawer.dart';
+import 'app_shell.dart';
+import 'app_sound.dart';
+import 'app_ui.dart';
+import 'device_service.dart';
+import 'monitor_screen.dart';
+import 'notifications_screen.dart';
+import 'photo_store.dart';
+import 'plant_details_screen.dart';
+import 'plant_profile.dart';
+import 'telemetry_service.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key, this.deviceId = 'PG-101'});
+
+  final String deviceId;
+
+  static Route<void> route({String deviceId = 'PG-101'}) =>
+      slideUpRoute<void>(
+        DashboardScreen(deviceId: deviceId),
+        settings: const RouteSettings(name: kDashboardRoute),
+      );
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  String _name = '';
+  bool _busyPump = false;
+
+  TelemetryService get _tel => TelemetryService.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTelemetry();
+    // Ambient loop belongs to the dashboard only - not the splash, login or
+    // signup, which was the rule from the start.
+    AppSound.instance.startAmbient();
+    _loadName();
+    unawaited(PlantProfileStore.instance.load());
+    PlantProfileStore.instance.watchPump();
+    unawaited(ActivityLog.instance.load());
+    ActivityLog.instance.watch();
+    unawaited(PhotoStore.instance.load());
+    // The Figma's "Device Not Connected" pop-up. Given a few seconds first,
+    // because a board that is fine still takes a moment to report in, and a
+    // pop-up that flashes on every launch teaches people to dismiss it.
+    _offlineCheck = Timer(const Duration(seconds: 8), _maybeAskToConnect);
+  }
+
+  Timer? _offlineCheck;
+  bool _askedToConnect = false;
+
+  Future<void> _maybeAskToConnect() async {
+    if (!mounted || _askedToConnect) return;
+    if (_tel.telemetry.value.online) return;
+    // Only when this screen is on top - not over Settings or a monitor.
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _askedToConnect = true;
+    await showNotConnectedDialog(context);
+  }
+
+  /// Listens to the board this phone actually paired with, falling back to
+  /// the placeholder id only when nothing has been paired yet.
+  Future<void> _startTelemetry() async {
+    await DeviceService.instance.loadLastDevice();
+    final String id = DeviceService.instance.cloudDeviceId ?? widget.deviceId;
+    await _tel.start(id);
+  }
+
+  Future<void> _loadName() async {
+    final String? n = await safeUsername();
+    if (mounted && n != null && n.isNotEmpty) setState(() => _name = n);
+  }
+
+  @override
+  void dispose() {
+    _offlineCheck?.cancel();
+    AppSound.instance.stopAmbient();
+    super.dispose();
+  }
+
+  String get _greeting {
+    final int h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  Future<void> _togglePump(bool v) async {
+    AppSound.instance.tap();
+    setState(() => _busyPump = true);
+    if (v) ActivityLog.instance.wateringRequested(_tel.telemetry.value);
+    await _tel.setPump(v);
+    if (mounted) setState(() => _busyPump = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double w = MediaQuery.of(context).size.width;
+    final double side = AppMetrics.s(w, 18);
+
+    return Scaffold(
+      backgroundColor: DashColours.page,
+      drawer: const AppDrawer(current: AppTab.home),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: DashColours.field),
+        child: SafeArea(
+        child: ValueListenableBuilder<DeviceTelemetry>(
+          valueListenable: _tel.telemetry,
+          builder: (BuildContext context, DeviceTelemetry t, Widget? _) {
+            // Rebuilds on the minute ticker too, so "2 minutes ago" and the
+            // online dot keep moving when the board has gone quiet.
+            return ValueListenableBuilder<int>(
+              valueListenable: _tel.clock,
+              builder: (BuildContext context, int _, Widget? _) {
+                return Column(
+                  children: <Widget>[
+                    Expanded(
+                      child: ListView(
+                        padding: EdgeInsets.fromLTRB(side, 8, side, 18),
+                        children: <Widget>[
+                          _header(w, t),
+                          SizedBox(height: AppMetrics.s(w, 16)),
+                          _plantCard(w, t),
+                          SizedBox(height: AppMetrics.s(w, 12)),
+                          _statusRow(w, t),
+                          SizedBox(height: AppMetrics.s(w, 12)),
+                          _controls(w, t),
+                          SizedBox(height: AppMetrics.s(w, 12)),
+                          _chartCard(w, t),
+                          SizedBox(height: AppMetrics.s(w, 14)),
+                          _monitorButtons(w),
+                        ],
+                      ),
+                    ),
+                    AppBottomNav(
+                      screenW: w,
+                      active: AppTab.home,
+                      onTap: (AppTab tab) =>
+            goToTab(context, tab, current: AppTab.home),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+      ),
+    );
+  }
+
+  // -----------------------------------------------------------------
+
+  Widget _header(double w, DeviceTelemetry t) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              MenuButton(screenW: w, colour: DashColours.inkSoft),
+              SizedBox(height: AppMetrics.s(w, 4)),
+              BrandLockup(screenW: w, logoPx: 28),
+              SizedBox(height: AppMetrics.s(w, 4)),
+              Text(
+                _name.isEmpty ? '$_greeting!' : '$_greeting, $_name!',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: AppMetrics.s(w, 13),
+                  fontWeight: FontWeight.w600,
+                  color: DashColours.inkSoft,
+                ),
+              ),
+              SizedBox(height: AppMetrics.s(w, 6)),
+              LiveDot(
+                screenW: w,
+                online: t.online,
+                label: t.lastSeenLabel,
+              ),
+            ],
+          ),
+        ),
+        PressableScale(
+          pressedScale: 0.88,
+          onTap: () =>
+              Navigator.of(context).push(NotificationsScreen.route()),
+          child: ValueListenableBuilder<int>(
+            valueListenable: ActivityLog.instance.unread,
+            builder: (BuildContext context, int unread, Widget? _) {
+              return Stack(
+                clipBehavior: Clip.none,
+                children: <Widget>[
+                  Container(
+                    padding: EdgeInsets.all(AppMetrics.s(w, 9)),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: DashColours.card,
+                    ),
+                    child: Icon(
+                      unread > 0
+                          ? Icons.notifications_active_rounded
+                          : Icons.notifications_none_rounded,
+                      size: AppMetrics.s(w, 20),
+                      color: DashColours.inkSoft,
+                    ),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: -2,
+                      top: -2,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          minWidth: AppMetrics.s(w, 16),
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppMetrics.s(w, 4),
+                          vertical: AppMetrics.s(w, 1),
+                        ),
+                        decoration: BoxDecoration(
+                          color: DashColours.bad,
+                          borderRadius:
+                              BorderRadius.circular(AppMetrics.s(w, 10)),
+                        ),
+                        child: Text(
+                          unread > 9 ? '9+' : '$unread',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: AppMetrics.s(w, 9),
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _plantCard(double w, DeviceTelemetry t) {
+    return _Card(
+      screenW: w,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: <Widget>[
+              Text(
+                'My Plant',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: AppMetrics.s(w, 15),
+                  fontWeight: FontWeight.w800,
+                  color: DashColours.ink,
+                ),
+              ),
+              SizedBox(width: AppMetrics.s(w, 8)),
+              Expanded(
+                child: ValueListenableBuilder<PlantProfile>(
+                  valueListenable: PlantProfileStore.instance.profile,
+                  builder: (BuildContext context, PlantProfile p, Widget? _) =>
+                      Text(
+                    p.species.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: AppMetrics.s(w, 11),
+                      color: DashColours.inkMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppMetrics.s(w, 10)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppMetrics.s(w, 12)),
+                child: SizedBox(
+                  width: AppMetrics.s(w, 92),
+                  height: AppMetrics.s(w, 104),
+                  child: _plantThumb(w, t),
+                ),
+              ),
+              SizedBox(width: AppMetrics.s(w, 12)),
+              // A GRID, NOT A WRAP.
+              //
+              // Wrap sizes each child to its own content, so "Temp 27.5C"
+              // came out wider than "Humidity 64%" and the four tiles never
+              // lined up - and worse, the widths changed as the readings
+              // changed, so the card visibly twitched every few seconds.
+              //
+              // These are measured instead: two equal columns across the
+              // space left over, and two rows whose combined height is
+              // exactly the photo's, so the block squares off against it.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext ctx, BoxConstraints c) {
+                    final double gap = AppMetrics.s(w, 8);
+                    final double cellW = (c.maxWidth - gap) / 2;
+                    final double cellH = (AppMetrics.s(w, 104) - gap) / 2;
+
+                    Widget cell(Widget child) => SizedBox(
+                          width: cellW,
+                          height: cellH,
+                          child: child,
+                        );
+
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: <Widget>[
+                        cell(_chip(w, Icons.water_drop_rounded, 'Moisture',
+                            '${t.sensors.soilMoisture.toStringAsFixed(0)}%')),
+                        cell(_chip(w, Icons.thermostat_rounded, 'Temp',
+                            '${t.sensors.temperature.toStringAsFixed(1)}\u00B0C')),
+                        cell(_chip(w, Icons.cloud_rounded, 'Humidity',
+                            '${t.sensors.humidity.toStringAsFixed(0)}%')),
+                    // Was a "Light" tile. There is no light sensor on this
+                    // build - the firmware publishes a hard-coded 0 - so
+                    // the tile read "Light 0%" forever, which is not a
+                    // missing reading, it is a wrong one. The slot now goes
+                    // to something that uses the space: the full picture.
+                        cell(_detailsChip(w)),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The newest Photo Log picture, or the species icon, with the Figma's
+  /// health badge along the bottom.
+  Widget _plantThumb(double w, DeviceTelemetry t) {
+    return ValueListenableBuilder<PlantProfile>(
+      valueListenable: PlantProfileStore.instance.profile,
+      builder: (BuildContext context, PlantProfile p, Widget? _) {
+        final PlantSpecies s = p.species;
+        final bool live = t.loaded && t.online;
+        final bool healthy = live &&
+            !t.water.isLow &&
+            t.sensors.soilMoisture >= s.moistureLow &&
+            t.sensors.soilMoisture <= s.moistureHigh;
+        final String badge = !live ? 'No data' : (healthy ? 'Healthy' : 'Needs care');
+        final Color tint = !live
+            ? DashColours.inkMuted
+            : (healthy ? DashColours.good : DashColours.warn);
+
+        return ValueListenableBuilder<List<PlantPhoto>>(
+          valueListenable: PhotoStore.instance.photos,
+          builder: (BuildContext context, List<PlantPhoto> photos, Widget? _) {
+            return Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                if (photos.isNotEmpty)
+                  Image.file(
+                    photos.first.file,
+                    fit: BoxFit.cover,
+                    cacheWidth: 300,
+                    errorBuilder: (BuildContext c, Object e, StackTrace? st) =>
+                        Container(color: DashColours.cardSoft),
+                  )
+                else
+                  Container(
+                    color: s.tint.withValues(alpha: 0.18),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      s.icon,
+                      size: AppMetrics.s(w, 46),
+                      color: s.tint,
+                    ),
+                  ),
+                Positioned(
+                  left: AppMetrics.s(w, 6),
+                  right: AppMetrics.s(w, 6),
+                  bottom: AppMetrics.s(w, 6),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      vertical: AppMetrics.s(w, 3),
+                    ),
+                    decoration: BoxDecoration(
+                      color: tint,
+                      borderRadius: BorderRadius.circular(AppMetrics.s(w, 8)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Icon(
+                          healthy
+                              ? Icons.check_rounded
+                              : (live
+                                  ? Icons.priority_high_rounded
+                                  : Icons.cloud_off_rounded),
+                          size: AppMetrics.s(w, 11),
+                          color: Colors.white,
+                        ),
+                        SizedBox(width: AppMetrics.s(w, 3)),
+                        Text(
+                          badge,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: AppMetrics.s(w, 9),
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Sized to match _chip so the 2x2 grid stays square, but tinted and
+  /// chevroned so it reads as somewhere to go rather than a reading.
+  Widget _detailsChip(double w) {
+    return PressableScale(
+      onTap: () {
+        Navigator.of(context).push(PlantDetailsScreen.route());
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: AppMetrics.s(w, 9),
+          vertical: AppMetrics.s(w, 6),
+        ),
+        decoration: BoxDecoration(
+          color: DashColours.accent.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(AppMetrics.s(w, 10)),
+          border: Border.all(
+            color: DashColours.accent.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.description_rounded,
+              size: AppMetrics.s(w, 14),
+              color: DashColours.accent,
+            ),
+            SizedBox(width: AppMetrics.s(w, 6)),
+            Expanded(
+              child: Text(
+                'Details',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: AppMetrics.s(w, 12),
+                  fontWeight: FontWeight.w700,
+                  color: DashColours.accent,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: AppMetrics.s(w, 15),
+              color: DashColours.accent,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Fills whatever cell it is given. mainAxisSize.min is deliberately
+  /// gone: the cell decides the size now, and a chip that still hugged its
+  /// text would sit inside the cell instead of being it.
+  ///
+  /// Both lines are capped at one line with an ellipsis. Without that, a
+  /// reading one character longer than expected silently overflows into a
+  /// yellow-and-black stripe at the exact moment someone is demonstrating
+  /// the app.
+  Widget _chip(double w, IconData icon, String label, String value) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppMetrics.s(w, 9),
+        vertical: AppMetrics.s(w, 6),
+      ),
+      decoration: BoxDecoration(
+        color: DashColours.cardSoft,
+        borderRadius: BorderRadius.circular(AppMetrics.s(w, 10)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: AppMetrics.s(w, 14), color: DashColours.accent),
+          SizedBox(width: AppMetrics.s(w, 6)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: AppMetrics.s(w, 8.5),
+                    height: 1.2,
+                    color: DashColours.inkMuted,
+                  ),
+                ),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: AppMetrics.s(w, 12),
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                    color: DashColours.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusRow(double w, DeviceTelemetry t) {
+    final bool dry = t.sensors.soilMoisture <
+        PlantProfileStore.instance.profile.value.species.moistureLow;
+    final bool lowWater = t.water.isLow;
+
+    final String message;
+    final Color tint;
+    if (!t.online) {
+      message = 'No readings - check the device is powered and online';
+      tint = DashColours.bad;
+    } else if (lowWater) {
+      message = 'Water tank is low - refill soon';
+      tint = DashColours.warn;
+    } else if (dry) {
+      message = 'Soil is dry - your plant needs watering';
+      tint = DashColours.warn;
+    } else {
+      message = 'No changes - your plant is doing well';
+      tint = DashColours.good;
+    }
+
+    // A plain GestureDetector, not PressableScale: that one dims itself
+    // when it has no onTap, and the card must look the same when online.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // Offline is the one status you can act on from here.
+      onTap: t.online ? null : () => showNotConnectedDialog(context),
+      child: _Card(
+      screenW: w,
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: AppMetrics.s(w, 30),
+            height: AppMetrics.s(w, 30),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tint,
+            ),
+            child: Icon(
+              // Status is never colour alone - the icon and the sentence
+              // both carry it, so it survives colourblindness and a
+              // greyscale screenshot in a report.
+              !t.online
+                  ? Icons.cloud_off_rounded
+                  : (lowWater || dry
+                      ? Icons.priority_high_rounded
+                      : Icons.check_rounded),
+              size: AppMetrics.s(w, 18),
+              color: Colors.white,
+            ),
+          ),
+          SizedBox(width: AppMetrics.s(w, 10)),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: AppMetrics.s(w, 11.5),
+                color: DashColours.inkSoft,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+
+  Widget _controls(double w, DeviceTelemetry t) {
+    return _Card(
+      screenW: w,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Plant Controls',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: AppMetrics.s(w, 13),
+              fontWeight: FontWeight.w800,
+              color: DashColours.ink,
+            ),
+          ),
+          SizedBox(height: AppMetrics.s(w, 10)),
+          _controlRow(w, Icons.water_drop_rounded, 'Water Pump',
+              t.controls.pump, _busyPump, t.online, _togglePump),
+        ],
+      ),
+    );
+  }
+
+  Widget _controlRow(
+    double w,
+    IconData icon,
+    String label,
+    bool value,
+    bool busy,
+    bool online,
+    ValueChanged<bool> onChanged,
+  ) {
+    return Row(
+      children: <Widget>[
+        Icon(icon, size: AppMetrics.s(w, 18), color: DashColours.accent),
+        SizedBox(width: AppMetrics.s(w, 9)),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: AppMetrics.s(w, 12.5),
+              color: DashColours.inkSoft,
+            ),
+          ),
+        ),
+        if (busy)
+          SizedBox(
+            width: AppMetrics.s(w, 18),
+            height: AppMetrics.s(w, 18),
+            child: const CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor:
+                  AlwaysStoppedAnimation<Color>(DashColours.accent),
+            ),
+          )
+        else
+          _Toggle(
+            screenW: w,
+            value: value,
+            // A control that cannot reach the board is disabled rather than
+            // accepting a tap that silently goes nowhere.
+            onChanged: online ? onChanged : null,
+          ),
+      ],
+    );
+  }
+
+  Widget _chartCard(double w, DeviceTelemetry t) {
+    return PressableScale(
+      pressedScale: 0.98,
+      onTap: () => Navigator.of(context).push(_ChartFullScreen.route()),
+      child: _chartBody(w, t),
+    );
+  }
+
+  Widget _chartBody(double w, DeviceTelemetry t) {
+    return Container(
+      padding: EdgeInsets.all(AppMetrics.s(w, 14)),
+      decoration: BoxDecoration(
+        color: DashColours.chartSurface,
+        borderRadius: BorderRadius.circular(AppMetrics.s(w, 16)),
+        border: Border.all(color: DashColours.stroke),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  "Today's Data",
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: AppMetrics.s(w, 13),
+                    fontWeight: FontWeight.w800,
+                    color: DashColours.ink,
+                  ),
+                ),
+              ),
+              Text(
+                'last 24h',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: AppMetrics.s(w, 10),
+                  color: DashColours.inkMuted,
+                ),
+              ),
+              SizedBox(width: AppMetrics.s(w, 6)),
+              Icon(
+                Icons.open_in_full_rounded,
+                size: AppMetrics.s(w, 14),
+                color: DashColours.inkMuted,
+              ),
+            ],
+          ),
+          SizedBox(height: AppMetrics.s(w, 4)),
+          // Temperature is deliberately NOT on this chart. Moisture,
+          // and humidity are both percentages and share one axis;
+          // adding Celsius would mean a second y-scale, which is the single
+          // most misleading thing a chart can do. It lives as a chip above.
+          Text(
+            'Moisture and humidity, both as % of range',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: AppMetrics.s(w, 9.5),
+              color: DashColours.inkMuted,
+            ),
+          ),
+          SizedBox(height: AppMetrics.s(w, 10)),
+          _legend(w),
+          SizedBox(height: AppMetrics.s(w, 10)),
+          SizedBox(
+            height: AppMetrics.s(w, 132),
+            child: t.today.length < 2
+                ? Center(
+                    child: Text(
+                      t.loaded
+                          ? 'Not enough readings yet'
+                          : 'Waiting for the device...',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: AppMetrics.s(w, 11),
+                        color: DashColours.inkMuted,
+                      ),
+                    ),
+                  )
+                : CustomPaint(
+                    painter: _SensorChartPainter(
+                      samples: t.today,
+                      labelSize: AppMetrics.s(w, 9),
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _legend(double w) {
+    // Always present, so identity never rests on colour
+    // alone. The labels wear text ink, not the series colour - the dot
+    // beside them carries the identity.
+    return Wrap(
+      spacing: AppMetrics.s(w, 14),
+      runSpacing: AppMetrics.s(w, 6),
+      children: <Widget>[
+        _legendItem(w, SeriesColours.moisture, 'Moisture'),
+        _legendItem(w, SeriesColours.humidity, 'Humidity'),
+        // The Light series is gone. There is no light sensor on this
+        // build, so the firmware published a hard-coded zero and the chart
+        // drew a flat line along the axis - a reading that looks broken
+        // rather than absent. A missing measurement is better shown by not
+        // being there.
+      ],
+    );
+  }
+
+  Widget _legendItem(double w, Color c, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: AppMetrics.s(w, 9),
+          height: AppMetrics.s(w, 9),
+          decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+        ),
+        SizedBox(width: AppMetrics.s(w, 5)),
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: AppMetrics.s(w, 10),
+            color: DashColours.inkSoft,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _monitorButtons(double w) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: _BigButton(
+            screenW: w,
+            icon: Icons.water_drop_rounded,
+            label: 'Water Monitoring',
+            onTap: () => Navigator.of(context).push(MonitorScreen.water()),
+          ),
+        ),
+        SizedBox(width: AppMetrics.s(w, 10)),
+        Expanded(
+          child: _BigButton(
+            screenW: w,
+            icon: Icons.battery_charging_full_rounded,
+            label: 'Battery Power',
+            onTap: () => Navigator.of(context).push(MonitorScreen.power()),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ===========================================================================
+//  Pieces
+// ===========================================================================
+
+class _Card extends StatelessWidget {
+  const _Card({required this.screenW, required this.child});
+
+  final double screenW;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(AppMetrics.s(screenW, 14)),
+      decoration: BoxDecoration(
+        color: DashColours.card,
+        borderRadius: BorderRadius.circular(AppMetrics.s(screenW, 16)),
+        border: Border.all(color: DashColours.stroke),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Toggle extends StatelessWidget {
+  const _Toggle({
+    required this.screenW,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final double screenW;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool enabled = onChanged != null;
+    final double track = AppMetrics.s(screenW, 42);
+    final double height = AppMetrics.s(screenW, 24);
+    final double pad = AppMetrics.s(screenW, 3);
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: track,
+          height: height,
+          padding: EdgeInsets.all(pad),
+          decoration: BoxDecoration(
+            color: value ? DashColours.accent : const Color(0xFF2A3A2A),
+            borderRadius: BorderRadius.circular(height),
+          ),
+          child: AnimatedAlign(
+            duration: const Duration(milliseconds: 200),
+            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              width: height - pad * 2,
+              height: height - pad * 2,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BigButton extends StatelessWidget {
+  const _BigButton({
+    required this.screenW,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final double screenW;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: AppMetrics.s(screenW, 13)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppMetrics.s(screenW, 14)),
+          color: DashColours.card,
+          border: Border.all(color: DashColours.stroke),
+        ),
+        child: Column(
+          children: <Widget>[
+            Icon(icon, color: Colors.white, size: AppMetrics.s(screenW, 20)),
+            SizedBox(height: AppMetrics.s(screenW, 5)),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: AppMetrics.s(screenW, 11),
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  Today's Data, full screen (the Figma's "Data Maximize")
+// ===========================================================================
+
+class _ChartFullScreen extends StatelessWidget {
+  const _ChartFullScreen();
+
+  static Route<void> route() => slideUpRoute<void>(const _ChartFullScreen());
+
+  @override
+  Widget build(BuildContext context) {
+    final double w = MediaQuery.of(context).size.width;
+    final double side = AppMetrics.s(w, 16);
+    final TelemetryService tel = TelemetryService.instance;
+
+    return Scaffold(
+      backgroundColor: DashColours.page,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: DashColours.field),
+        child: SafeArea(
+        child: ValueListenableBuilder<DeviceTelemetry>(
+          valueListenable: tel.telemetry,
+          builder: (BuildContext context, DeviceTelemetry t, Widget? _) {
+            final List<TelemetrySample> s = t.today;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(side, 8, side, side),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      PressableScale(
+                        pressedScale: 0.88,
+                        onTap: () => Navigator.of(context).maybePop(),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: AppMetrics.s(w, 24),
+                          color: DashColours.ink,
+                        ),
+                      ),
+                      SizedBox(width: AppMetrics.s(w, 10)),
+                      Text(
+                        "Today's Data",
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: AppMetrics.s(w, 18),
+                          fontWeight: FontWeight.w800,
+                          color: DashColours.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: AppMetrics.s(w, 14)),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: _BigStat(
+                          screenW: w,
+                          colour: SeriesColours.moisture,
+                          label: 'Moisture',
+                          value: t.loaded
+                              ? '${t.sensors.soilMoisture.toStringAsFixed(0)}%'
+                              : '--',
+                        ),
+                      ),
+                      SizedBox(width: AppMetrics.s(w, 10)),
+                      Expanded(
+                        child: _BigStat(
+                          screenW: w,
+                          colour: SeriesColours.humidity,
+                          label: 'Humidity',
+                          value: t.loaded
+                              ? '${t.sensors.humidity.toStringAsFixed(0)}%'
+                              : '--',
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: AppMetrics.s(w, 14)),
+                  Expanded(
+                    child: Container(
+                      padding: EdgeInsets.all(AppMetrics.s(w, 14)),
+                      decoration: BoxDecoration(
+                        color: DashColours.chartSurface,
+                        borderRadius:
+                            BorderRadius.circular(AppMetrics.s(w, 16)),
+                        border: Border.all(color: DashColours.stroke),
+                      ),
+                      child: s.length < 2
+                          ? Center(
+                              child: Text(
+                                t.loaded
+                                    ? 'Not enough readings yet'
+                                    : 'Waiting for the device...',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: AppMetrics.s(w, 12),
+                                  color: DashColours.inkMuted,
+                                ),
+                              ),
+                            )
+                          : CustomPaint(
+                              painter: _SensorChartPainter(
+                                samples: s,
+                                labelSize: AppMetrics.s(w, 10.5),
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                    ),
+                  ),
+                  SizedBox(height: AppMetrics.s(w, 8)),
+                  Text(
+                    '${s.length} readings kept today. Temperature is left off '
+                    'because it is not a percentage.',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: AppMetrics.s(w, 10),
+                      color: DashColours.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+class _BigStat extends StatelessWidget {
+  const _BigStat({
+    required this.screenW,
+    required this.colour,
+    required this.label,
+    required this.value,
+  });
+
+  final double screenW;
+  final Color colour;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final double w = screenW;
+    return Container(
+      padding: EdgeInsets.all(AppMetrics.s(w, 12)),
+      decoration: BoxDecoration(
+        color: DashColours.card,
+        borderRadius: BorderRadius.circular(AppMetrics.s(w, 14)),
+        border: Border.all(color: DashColours.stroke),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: AppMetrics.s(w, 9),
+                height: AppMetrics.s(w, 9),
+                decoration:
+                    BoxDecoration(color: colour, shape: BoxShape.circle),
+              ),
+              SizedBox(width: AppMetrics.s(w, 6)),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: AppMetrics.s(w, 11),
+                  color: DashColours.inkSoft,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: AppMetrics.s(w, 4)),
+          Text(
+            value,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: AppMetrics.s(w, 24),
+              fontWeight: FontWeight.w800,
+              color: DashColours.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  The chart
+// ===========================================================================
+
+class _SensorChartPainter extends CustomPainter {
+  _SensorChartPainter({required this.samples, required this.labelSize});
+
+  final List<TelemetrySample> samples;
+  final double labelSize;
+
+  static const double _leftGutter = 26;
+  static const double _rightGutter = 8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double plotLeft = _leftGutter;
+    final double plotW = size.width - _leftGutter - _rightGutter;
+    final double plotH = size.height - 14;
+    if (plotW <= 0 || plotH <= 0) return;
+
+    // --- recessive grid, three lines only -----------------------------
+    final Paint grid = Paint()
+      ..color = const Color(0x14FFFFFF)
+      ..strokeWidth = 1;
+
+    for (final int pct in <int>[0, 50, 100]) {
+      final double y = plotH * (1 - pct / 100.0);
+      canvas.drawLine(Offset(plotLeft, y), Offset(size.width - _rightGutter, y), grid);
+      _text(canvas, '$pct', Offset(0, y - labelSize * 0.8),
+          const Color(0xFF8A9287));
+    }
+
+    // --- one line per series, 2px, no markers on a dense series -------
+    _line(canvas, plotLeft, plotW, plotH, SeriesColours.moisture,
+        samples.map((TelemetrySample s) => s.sensors.soilMoisture).toList());
+    _line(canvas, plotLeft, plotW, plotH, SeriesColours.humidity,
+        samples.map((TelemetrySample s) => s.sensors.humidity).toList());
+    // No light line: see the legend above.
+
+    // --- time labels at the ends only ---------------------------------
+    _text(canvas, _hhmm(samples.first.at),
+        Offset(plotLeft, plotH + 2), const Color(0xFF8A9287));
+    _text(canvas, _hhmm(samples.last.at),
+        Offset(size.width - _rightGutter - 28, plotH + 2),
+        const Color(0xFF8A9287));
+  }
+
+  void _line(Canvas canvas, double left, double w, double h, Color colour,
+      List<double> values) {
+    if (values.length < 2) return;
+
+    final Path path = Path();
+    for (int i = 0; i < values.length; i++) {
+      final double x = left + (i / (values.length - 1)) * w;
+      final double y = h * (1 - values[i].clamp(0, 100) / 100.0);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = colour
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // A single marker on the latest point - the current value is the one
+    // worth pointing at, and a dot on every sample would be noise.
+    final double lastY = h * (1 - values.last.clamp(0, 100) / 100.0);
+    canvas.drawCircle(Offset(left + w, lastY), 3.5, Paint()..color = colour);
+  }
+
+  void _text(Canvas canvas, String s, Offset at, Color colour) {
+    final TextPainter tp = TextPainter(
+      text: TextSpan(
+        text: s,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: labelSize,
+          color: colour,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, at);
+  }
+
+  String _hhmm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  bool shouldRepaint(covariant _SensorChartPainter old) =>
+      old.samples != samples;
+}

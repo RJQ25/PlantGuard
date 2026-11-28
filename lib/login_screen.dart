@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_sound.dart';
 import 'app_ui.dart';
 import 'auth_service.dart';
+import 'dashboard_screen.dart';
 import 'signup_screen.dart';
 
 /// Which greeting the login screen shows under "Hello there,".
@@ -165,10 +166,13 @@ class _LoginScreenState extends State<LoginScreen>
     if (!mounted) return;
     AppSound.instance.success();
 
-    // TODO(dashboard): replace this with the real destination once it exists:
-    // Navigator.of(context).pushAndRemoveUntil(
-    //   slideUpRoute<void>(const DashboardScreen()), (route) => false);
-    showAppSnack(context, 'Signed in as ${_usernameCtrl.text.trim()}');
+    // Lands on the device screen for now; the dashboard slots in here once
+    // it exists. pushAndRemoveUntil rather than push, so the back gesture
+    // cannot walk back into the login form with a live session.
+    Navigator.of(context).pushAndRemoveUntil(
+      DashboardScreen.route(),
+      (Route<dynamic> route) => false,
+    );
   }
 
   void _handleCreateAccount() {

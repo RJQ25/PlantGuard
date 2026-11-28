@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PlantGuard smart plant monitoring system.">
+  <title>PlantGuard | Better Care Starts With a Little Attention</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.5C8 8 5 11.2 5 15a7 7 0 0 0 14 0c0-3.8-3-7-7-12.5z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5-6.7V3a2 2 0 0 0-4 0v1.3A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m9.5 16.2-4.2-4.2-1.4 1.4 5.6 5.6 12-12-1.4-1.4z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h3v3h-3zm3-3h2v3h-2zm-6 6h3v2h-3zm5 0h3v2h-3z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 20h18v2H3zM4 17l5-6 4 3 6-8 1.6 1.2-7.2 9.6-4-3-3.9 4.4z"/></symbol>
+  <symbol id="i-leaf2" viewBox="0 0 24 24"><path d="M17 8C8 10 5.9 16.2 3.8 21.3l1.9.7.9-2.3c.5.2 1 .3 1.4.3C19 20 22 3 22 3c-1 2-8 2.3-13 3.3S2 11.5 2 13.5s1.8 3.8 1.8 3.8C7 8 17 8 17 8z"/></symbol>
+  <symbol id="i-tank" viewBox="0 0 24 24"><path d="M9 2h6v3h2a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h2zm-3 12v5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5z"/></symbol>
+  <symbol id="i-grow" viewBox="0 0 24 24"><path d="M4 20h4v-6H4zm6 0h4V9h-4zm6 0h4V4h-4z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8zM18 13l.9 2.6 2.6.9-2.6.9L18 20l-.9-2.6-2.6-.9 2.6-.9z"/></symbol>
+</svg>
+
+<!-- Only shown once this browser is linked to a PlantGuard (pg-connect.js) -->
+<header class="topnav" id="topnav" hidden>
+  <a class="brand" href="#hero"><img src="images/logo.png" alt=""><span><b>Plant</b>Guard</span></a>
+  <nav><a href="#monitors">Monitors</a><a href="#smart">Smart Care</a><a href="#features">Features</a><a href="#easy">How it works</a></nav>
+  <a class="btn small solid" href="dashboard.html">Open dashboard</a>
+</header>
+
+<main>
+
+  <!-- 1. Hero -->
+  <section class="sec hero" id="hero" data-scroll>
+    <div class="bg-wrap fade-b"><img class="bg" src="images/bg1.jpg" alt=""><div class="scrim"></div></div>
+    <div class="hero-text">
+      <a class="product" href="#hero" data-reveal><img src="images/logo.png" alt=""><span><b>Plant</b>Guard</span></a>
+      <h1 data-reveal style="--d:.05s">Better Care Starts With a Little Attention</h1>
+      <p data-reveal style="--d:.1s">PlantGuard helps you understand what your plants need, so you can give them the right care at the right time.</p>
+      <div class="cta-row" data-reveal style="--d:.15s">
+        <button type="button" class="btn solid big" data-connect><svg><use href="#i-qr"/></svg><span>Connect your PlantGuard</span></button>
+      </div>
+    </div>
+    <a class="cue" href="#title"><span>Scroll to explore</span><i aria-hidden="true"></i></a>
+  </section>
+
+  <!-- 2. Title over dark forest: the words meet as it scrolls in, then stay aligned -->
+  <section class="sec title" id="title" data-scroll>
+    <div class="bg-wrap fade-tb"><img class="bg par" src="images/bg2.jpg" alt=""></div>
+    <h2 class="big-title"><span>What</span> <span><b>Plant</b>Guard</span> <span>Monitors</span></h2>
+    <p class="title-sub">Soil, air and water: watched around the clock.</p>
+  </section>
+
+  <!-- 3. Monitors -->
+  <section class="sec monitors" id="monitors" data-scroll>
+    <div class="bg-wrap fade-tb soft"><img class="bg par" src="images/pine-forest.jpg" alt=""></div>
+    <div class="panel glass">
+      <div class="cards">
+        <article class="card" data-reveal style="--i:0">
+          <img src="images/water.png" alt="Watering can pouring water over plants">
+          <h3>Watering</h3>
+          <p>Detect when your plant needs watering and stay on top of its care.</p>
+        </article>
+        <article class="card" data-reveal style="--i:1">
+          <img src="images/humid.png" alt="Water droplets on a green leaf">
+          <h3>Humidity</h3>
+          <p>Detect the humidity level around your plant.</p>
+        </article>
+        <article class="card" data-reveal style="--i:2">
+          <img src="images/temp.png" alt="Thermometer in front of green leaves">
+          <h3>Temperature</h3>
+          <p>Monitor the temperature and know when conditions may affect your plant.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Smart Care: a little story that plays by itself while it is on screen -->
+  <section class="sec smart" id="smart" data-scroll>
+    <div class="bg-wrap fade-tb"><img class="bg par" src="images/pine-forest.jpg" alt=""><div class="tint"></div></div>
+      <div class="smart-grid">
+        <div class="smart-copy">
+          <h2><b>Smart Care</b>, When It Matters</h2>
+          <ol class="moments">
+            <li data-m="0"><span class="m-ic"><svg><use href="#i-drop"/></svg></span><div><b>Automatic Watering</b><p>Water your plant when the soil becomes too dry.</p></div></li>
+            <li data-m="1"><span class="m-ic"><svg><use href="#i-bell"/></svg></span><div><b>Notification</b><p>Get notified when your plant needs watering.</p></div></li>
+            <li data-m="2"><span class="m-ic"><svg><use href="#i-check"/></svg></span><div><b>Plant Status</b><p>Quickly see your plant's current condition.</p></div></li>
+          </ol>
+          <div class="m-progress"><i></i></div>
+          <p class="m-hint">Plays by itself · tap a step to see it</p>
+        </div>
+
+        <!-- The scene: a potted plant with the PlantGuard sensor in it -->
+        <div class="scene glass" aria-hidden="true">
+          <div class="gauge"><small>Soil moisture</small><b><span class="g-val">22</span>%</b><span class="g-bar"><i></i></span></div>
+          <div class="pump"><span class="hose"></span><i class="d d1"></i><i class="d d2"></i><i class="d d3"></i><i class="d d4"></i></div>
+          <svg class="plant" viewBox="0 0 240 260">
+            <g class="stems" fill="none" stroke="#5d8f34" stroke-width="4" stroke-linecap="round">
+              <path d="M120 190C120 150 118 120 112 86"/><path d="M120 190C124 156 140 130 160 108"/><path d="M120 190C112 160 92 140 72 124"/>
+            </g>
+            <g class="foliage">
+              <g transform="translate(112 86) rotate(-100)"><use href="#leaf" width="64" height="44" y="-22" fill="url(#leafG)"/></g>
+              <g transform="translate(160 108) rotate(-35)"><use href="#leaf" width="60" height="42" y="-21" fill="url(#leafG2)"/></g>
+              <g transform="translate(72 124) rotate(-150)"><use href="#leaf" width="58" height="40" y="-20" fill="url(#leafG)"/></g>
+              <g transform="translate(118 140) rotate(-60)"><use href="#leaf" width="50" height="34" y="-17" fill="url(#leafG2)"/></g>
+              <g transform="translate(118 150) rotate(-125)"><use href="#leaf" width="48" height="32" y="-16" fill="url(#leafG)"/></g>
+            </g>
+            <path class="soil" d="M58 188h124l-2 10H60z"/>
+            <path d="M52 186h136l-12 66H64z" fill="url(#potG)"/>
+            <path d="M48 180h144v12H48z" fill="#b5582b"/>
+            <g class="sensor"><rect x="158" y="150" width="20" height="46" rx="5" fill="#eef3ea"/><rect x="162" y="156" width="12" height="9" rx="2" fill="#10230c"/><circle class="s-led" cx="168" cy="172" r="2.4"/></g>
+          </svg>
+          <div class="notes">
+            <div class="note n1"><span><svg><use href="#i-bell"/></svg></span><p><b>🌱 Your plant is thirsty</b><small>Soil moisture is low · just now</small></p></div>
+            <div class="note n2"><span><svg><use href="#i-drop"/></svg></span><p><b>💧 Watering complete</b><small>Moisture back to 64%</small></p></div>
+          </div>
+          <div class="status"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="50"/><circle class="rg" cx="60" cy="60" r="50"/></svg><b>Healthy</b><small>Everything looks good</small></div>
+        </div>
+      </div>
+  </section>
+
+  <!-- 5. Features: an endless carousel that keeps sliding (pauses on hover) -->
+  <section class="sec features" id="features" data-scroll>
+    <div class="bg-wrap fade-tb"><img class="bg par" src="images/pine-forest.jpg" alt=""><div class="tint"></div></div>
+    <header class="f-head" data-reveal>
+      <h2>Everything your plant needs, <b>in one place</b></h2>
+      <p>Live readings, your plant's profile, the water tank, its growth and AI plant ID, all in the app and on the web.</p>
+</header>
+    <div class="f-viewport">
+      <div class="f-track">
+        <article class="f-card glass">
+          <div class="f-vis chart"><svg viewBox="0 0 200 90" preserveAspectRatio="none"><path class="a" pathLength="1" d="M0 60 C30 50 45 30 70 36 S110 70 140 50 S180 20 200 24"/><path class="b" pathLength="1" d="M0 34 C30 30 50 22 80 26 S130 40 160 32 S190 18 200 20"/></svg><span class="live-num"><i></i>64%</span></div>
+          <span class="f-ic blue"><svg><use href="#i-chart"/></svg></span><h3>Real-Time Data</h3><p>View updated information to better understand your plant's needs.</p>
+        </article>
+        <article class="f-card glass">
+          <div class="f-vis plantcard"><span class="pc-pic"></span><div><b>Aglaonema</b><small>Chinese evergreen</small><span class="pc-chips"><em>💧 64%</em><em>🌡 27°</em><em>☁ 71%</em></span></div></div>
+          <span class="f-ic green"><svg><use href="#i-leaf2"/></svg></span><h3>Plant Monitoring</h3><p>Keep track of your plant's condition in one place.</p>
+        </article>
+        <article class="f-card glass">
+          <div class="f-vis tank"><div class="tk"><i></i></div><div class="tk-info"><b>Water OK</b><small>Pump idle · tank above sensor</small></div></div>
+          <span class="f-ic teal"><svg><use href="#i-tank"/></svg></span><h3>Water Management</h3><p>Monitor water levels and know when your plant needs watering.</p>
+        </article>
+        <article class="f-card glass">
+          <div class="f-vis bars"><i style="--h:40%"></i><i style="--h:55%"></i><i style="--h:48%"></i><i style="--h:66%"></i><i style="--h:72%"></i><i style="--h:70%"></i><i style="--h:84%"></i></div>
+          <span class="f-ic amber"><svg><use href="#i-grow"/></svg></span><h3>Healthy Growth</h3><p>Use plant data to support consistent and proper care.</p>
+        </article>
+        <article class="f-card glass">
+          <div class="f-vis ai"><div class="ai-frame"><span class="ai-leaf"></span><i class="scan"></i></div><div><span class="ai-chip"><svg><use href="#i-spark"/></svg>94% sure</span><b>Aglaonema</b><small>Care guide ready</small></div></div>
+          <span class="f-ic purple"><svg><use href="#i-spark"/></svg></span><h3>AI Plant ID</h3><p>Snap a photo in the app and the AI writes your plant's care guide.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Easy to use: a tree grows as you scroll, one branch per step -->
+  <section class="sec easy" id="easy" data-scroll>
+    <div class="bg-wrap glow2 fade-tb"><div class="sun"></div></div>
+    <h2 data-reveal><b>Plant</b>Guard is Easy to Use</h2>
+    <div class="tree">
+      <div class="trunk" aria-hidden="true"></div>
+      <ol class="steps">
+        <li class="l"><p>Place the PlantGuard device in the soil next to your plant.</p></li>
+        <li class="r"><p>Power on the device and connect it to your Wi-Fi network.</p></li>
+        <li class="l"><p>Open the PlantGuard app and tap Connect to pair your device.</p></li>
+        <li class="r"><p>Choose your plant, or snap a photo and let the AI add it.</p></li>
+        <li class="l"><p>Check live soil moisture, humidity and temperature readings.</p></li>
+        <li class="r"><p>Get notified when it's time to water, or let automatic watering do it for you.</p></li>
+      </ol>
+      <div class="ground" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- 7. Mobile version -->
+  <section class="sec mobile" id="mobile" data-scroll>
+    <div class="bg-wrap fade-tb soft"><img class="bg par" src="images/bg1.jpg" alt=""></div>
+    <div class="mobile-inner">
+      <div class="phone-wrap" aria-hidden="true">
+        <div class="phone">
+          <div class="ph-notch"></div>
+          <div class="ph-screen">
+            <div class="ph-top"><img src="images/logo.png" alt=""><b><span>Plant</span>Guard</b></div>
+            <small class="ph-hi">Good morning, Richard</small>
+            <div class="ph-card ph-plant"><span class="ph-pic"></span><div><b>My Plant</b><i>Aglaonema</i><span class="ph-chips"><em>64%</em><em>27°</em><em>71%</em></span></div></div>
+            <div class="ph-card ph-ok"><span class="dot"></span>No watering needed</div>
+            <div class="ph-card ph-graph"><svg viewBox="0 0 100 34" preserveAspectRatio="none"><path d="M0 20 C15 14 25 10 40 13 S65 24 80 18 S95 8 100 10"/><path class="o" d="M0 12 C20 10 30 8 45 10 S70 15 85 12 S96 6 100 7"/></svg></div>
+            <div class="ph-nav"><i class="on"></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="float-card glass f1"><svg><use href="#i-bell"/></svg><span><b>Watering complete</b><small>Just now</small></span></div>
+        <div class="float-card glass f2"><svg><use href="#i-qr"/></svg><span><b>Web linked</b><small>Scan from the app</small></span></div>
+      </div>
+      <div class="mobile-copy" data-reveal>
+        <h3><b>Plant</b>Guard<br><span>Mobile Version</span></h3>
+        <p>PlantGuard Mobile Version is available on mobile, allowing users to monitor plants, receive notifications, and access plant-care information anytime, anywhere.</p>
+        <p class="small">Already have the app? Open <b>Settings → Link web dashboard</b> and scan the code to see your plant here.</p>
+        <div class="dl-row">
+          <a class="btn store" id="dl-android" href="downloads/plantguard.apk" download="PlantGuard.apk"><svg viewBox="0 0 24 24"><path d="M17.6 9.5 19.4 6.4a.4.4 0 0 0-.7-.4l-1.8 3.1a11 11 0 0 0-9.8 0L5.3 6a.4.4 0 0 0-.7.4l1.8 3.1A10 10 0 0 0 1.5 17h21a10 10 0 0 0-4.9-7.5zM7 14.2a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm10 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg><span><small>Download for</small>Android</span></a>
+          <button type="button" class="btn ghost" data-connect><svg><use href="#i-qr"/></svg><span>Connect your PlantGuard</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <a class="brand" href="#hero" aria-label="Back to top"><img src="images/logo.png" alt=""><span><b>Plant</b>Guard</span></a>
+  <p>PlantGuard is a smart plant monitoring system designed to help users easily monitor and care for their plants anytime, anywhere.</p>
+  <small>© 2026 PlantGuard. All rights reserved.</small>
+</footer>
+
+<!-- Floating connect button, appears once the hero is scrolled past -->
+<button type="button" class="fab glass" id="fab" data-connect><svg><use href="#i-qr"/></svg><span>Connect</span></button>
+
+<!-- Connect: QR login with the PlantGuard app -->
+<div class="qr-overlay" id="qr-overlay" hidden>
+  <section class="qr-card glass" role="dialog" aria-modal="true" aria-labelledby="qr-title" tabindex="-1">
+    <button type="button" class="qr-close" data-qr-close aria-label="Close">✕</button>
+    <div class="qr-left">
+      <div class="qr-frame">
+        <div class="qr-code" id="qr-code"></div>
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><i class="beam"></i>
+      </div>
+      <p class="qr-status" id="qr-status"><span class="spin"></span><span class="txt">Preparing your code…</span></p>
+    </div>
+    <div class="qr-right">
+      <span class="eyebrow"><i></i>Link this browser</span>
+      <h2 id="qr-title">Scan with the <b>Plant</b>Guard app</h2>
+      <ol class="qr-steps">
+        <li><span>1</span><p>Open the <b>PlantGuard</b> app on your phone.</p></li>
+        <li><span>2</span><p>Go to <b>Settings → Link web dashboard</b>.</p></li>
+        <li><span>3</span><p>Point the camera at this code.</p></li>
+      </ol>
+      <details class="terms">
+        <summary>By linking, you agree to the <b>Terms &amp; Conditions</b></summary>
+        <div class="terms-body">
+          <p><b>What this browser can see.</b> Once linked, this browser shows your PlantGuard's live readings, history, plant and profile name and photo. It cannot change settings or control the pump.</p>
+          <p><b>Your data.</b> Readings are stored in PlantGuard's Firebase database so the app and this page can show them. They are not sold or shared.</p>
+          <p><b>Unlinking.</b> Log out from your profile on the dashboard at any time; the link is removed and this browser loses access.</p>
+          <p><b>Shared computers.</b> Only link browsers you trust, and log out when you are done.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="script.js"></script>
+<script type="module" src="js/pg-connect.js"></script>
+</body>
+</html>

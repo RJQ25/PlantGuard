@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "devices": {
+      "$deviceId": {
+        ".read": "auth != null && (data.child('owner').val() === auth.uid || data.child('writer').val() === auth.uid)",
+
+        "owner":  { ".write": "auth != null && (!data.exists() || data.val() === auth.uid)" },
+        "writer": { ".write": "auth != null && (!data.parent().child('owner').exists() || data.parent().child('owner').val() === auth.uid)" },
+        "claimedAt": { ".write": "auth != null && data.parent().child('owner').val() === auth.uid" },
+
+        "state": {
+          ".write": "auth != null && data.parent().child('writer').val() === auth.uid",
+          ".validate": "newData.hasChildren(['updatedAt'])"
+        },
+
+        "history": {
+          ".write": "auth != null && data.parent().child('writer').val() === auth.uid",
+          "$sample": {
+            ".validate": "newData.hasChild('t')"
+          }
+        },
+
+        "commands": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || data.parent().child('writer').val() === auth.uid)",
+          ".write": "auth != null && data.parent().child('owner').val() === auth.uid",
+          "$key": { ".validate": "newData.isBoolean()" }
+        }
+      }
+    },
+
+    "users": {
+      "$uid": {
+        ".read":  "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

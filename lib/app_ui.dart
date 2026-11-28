@@ -803,22 +803,130 @@ void showAppSnack(BuildContext context, String message) {
 // =========================================================================
 
 /// Rises from below and fades in. Used coming out of the splash.
-Route<T> slideUpRoute<T>(Widget page, {Duration? duration}) {
+// ===========================================================================
+//  MOTION
+//
+//  Three transitions, because a screen change means one of three different
+//  things and moving them all the same way is what made the app feel
+//  arbitrary. The question each one answers is "where did the old screen
+//  go?", and the user should be able to answer it without thinking.
+//
+//    slideSideRoute   GOING DEEPER. New screen in from the right, old one
+//                     slides left and dims - it is still there, behind you.
+//                     Back reverses it exactly.
+//
+//    slideUpRoute     COVERING. New screen rises over the old one, which
+//                     drops back and dims like a card being laid on top.
+//                     For things you open and dismiss.
+//
+//    fadeThroughRoute SIDEWAYS. Tab switches and replacements. There is no
+//                     direction in a lateral move, so inventing one lies -
+//                     the old screen dissolves and the new one resolves.
+//
+//  DURATIONS. The old ones were 750ms in / 620ms sideways, which is roughly
+//  double a page transition and is most of why this felt sluggish rather
+//  than smooth. Perceived smoothness is mostly "did it get out of my way",
+//  not "did it move gently". Exits are shorter than entrances because you
+//  have already seen where you are going back to.
+// ===========================================================================
+
+class AppMotion {
+  const AppMotion._();
+
+  static const Duration enter = Duration(milliseconds: 340);
+  static const Duration exit = Duration(milliseconds: 280);
+  static const Duration fade = Duration(milliseconds: 280);
+
+  /// Decelerating on the way in: fast off the mark, settles gently.
+  static const Curve inCurve = Curves.easeOutCubic;
+
+  /// Accelerating on the way out: leaves without loitering.
+  static const Curve outCurve = Curves.easeInCubic;
+}
+
+/// COVERING. The new screen rises; the one underneath drops back and dims.
+Route<T> slideUpRoute<T>(
+  Widget page, {
+  Duration? duration,
+  RouteSettings? settings,
+}) {
   return PageRouteBuilder<T>(
-    transitionDuration: duration ?? const Duration(milliseconds: 750),
-    reverseTransitionDuration: const Duration(milliseconds: 450),
-    pageBuilder: (_, __, ___) => page,
+    settings: settings,
+    transitionDuration: duration ?? AppMotion.enter,
+    reverseTransitionDuration: AppMotion.exit,
+    pageBuilder: (_, _, _) => page,
     transitionsBuilder: (context, animation, secondary, child) {
-      final Animation<double> curved =
-          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      final Animation<double> inCurve =
+          CurvedAnimation(parent: animation, curve: AppMotion.inCurve);
+
+      // SECONDARY MATTERS. Without it the outgoing page sits perfectly
+      // still while the new one slides over it, which reads as a sticker
+      // being slapped down rather than one screen giving way to another.
+      final Animation<double> outCurve =
+          CurvedAnimation(parent: secondary, curve: AppMotion.inCurve);
+
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset.zero,
+          end: const Offset(0, -0.06),
+        ).animate(outCurve),
+        child: FadeTransition(
+          // To zero, not a dim: signed-in pages are transparent over one
+          // shared background, so a half-faded page underneath would show
+          // through the new one.
+          opacity: Tween<double>(begin: 1.0, end: 0.0).animate(outCurve),
+          child: FadeTransition(
+            opacity: inCurve,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.10),
+                end: Offset.zero,
+              ).animate(inCurve),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// SIDEWAYS. For bottom-nav tabs and for replacing one screen with its
+/// successor - a splash handing over to login, an OTP screen to a dashboard.
+/// Nothing travels, because nothing moved: you are in a different place, not
+/// a deeper one.
+Route<T> fadeThroughRoute<T>(
+  Widget page, {
+  Duration? duration,
+  RouteSettings? settings,
+}) {
+  return PageRouteBuilder<T>(
+    settings: settings,
+    transitionDuration: duration ?? AppMotion.fade,
+    reverseTransitionDuration: AppMotion.fade,
+    pageBuilder: (_, _, _) => page,
+    transitionsBuilder: (context, animation, secondary, child) {
+      // FADE THROUGH: the old screen is gone by the halfway mark and the
+      // new one resolves in the second half, so the two never overlap. The
+      // background is shared and never moves, which is what makes this
+      // read as smooth rather than as a flicker.
+      final Animation<double> inCurve = CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0.35, 1.0, curve: Curves.easeOutCubic),
+      );
+      final Animation<double> outCurve = CurvedAnimation(
+        parent: secondary,
+        curve: const Interval(0.0, 0.5, curve: Curves.easeInCubic),
+      );
+
       return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.18),
-            end: Offset.zero,
-          ).animate(curved),
-          child: child,
+        opacity: Tween<double>(begin: 1.0, end: 0.0).animate(outCurve),
+        child: FadeTransition(
+          opacity: inCurve,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.98, end: 1.0).animate(inCurve),
+            child: child,
+          ),
         ),
       );
     },
@@ -827,17 +935,25 @@ Route<T> slideUpRoute<T>(Widget page, {Duration? duration}) {
 
 /// Slides in from the right while the outgoing screen drifts left - lateral
 /// navigation, so it reads as moving sideways through the flow.
-Route<T> slideSideRoute<T>(Widget page, {Duration? duration}) {
+Route<T> slideSideRoute<T>(
+  Widget page, {
+  Duration? duration,
+  RouteSettings? settings,
+}) {
   return PageRouteBuilder<T>(
-    transitionDuration: duration ?? const Duration(milliseconds: 620),
-    reverseTransitionDuration: const Duration(milliseconds: 480),
-    pageBuilder: (_, __, ___) => page,
+    settings: settings,
+    transitionDuration: duration ?? AppMotion.enter,
+    reverseTransitionDuration: AppMotion.exit,
+    pageBuilder: (_, _, _) => page,
     transitionsBuilder: (context, animation, secondary, child) {
       final Animation<double> inCurve =
-          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+          CurvedAnimation(parent: animation, curve: AppMotion.inCurve);
       final Animation<double> outCurve =
-          CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
+          CurvedAnimation(parent: secondary, curve: AppMotion.inCurve);
 
+      // The incoming page is fully opaque the whole way across. Fading it
+      // in as well made it see-through mid-slide, so the two screens showed
+      // through each other - that double image is what read as janky.
       return SlideTransition(
         // Outgoing screen eases a little to the left, so the two feel
         // connected rather than the new one covering a static page.
@@ -845,12 +961,17 @@ Route<T> slideSideRoute<T>(Widget page, {Duration? duration}) {
           begin: Offset.zero,
           end: const Offset(-0.25, 0),
         ).animate(outCurve),
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(1.0, 0),
-            end: Offset.zero,
-          ).animate(inCurve),
-          child: FadeTransition(opacity: inCurve, child: child),
+        child: FadeTransition(
+          opacity: Tween<double>(begin: 1.0, end: 0.0).animate(outCurve),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(1.0, 0),
+              end: Offset.zero,
+            ).animate(inCurve),
+            // No edge shadow: the page is transparent now, and a shadow
+            // under a transparent page darkens the whole screen.
+            child: child,
+          ),
         ),
       );
     },

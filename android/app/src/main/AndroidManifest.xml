@@ -1,4 +1,39 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Pairing with the PlantGuard board (ESP32-C5) over Bluetooth LE.
+         neverForLocation tells Android we are not deriving location from
+         BLE scans, which is what lets us skip the location permission on
+         Android 12+. Without BLUETOOTH_SCAN a scan returns an EMPTY LIST
+         rather than an error, which is the most confusing way this can
+         fail. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Android 11 and below used these instead. maxSdkVersion stops them
+         being requested on newer phones, where they would look alarming
+         and are not needed. -->
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="30" />
+
+    <!-- required="false" so the app still installs on a phone with no BLE
+         radio; the connect screen reports it rather than the Play Store
+         hiding the app. -->
+    <uses-feature android:name="android.hardware.bluetooth_le"
+        android:required="false" />
+
+    <!-- Flutter only adds INTERNET to the debug and profile manifests.
+         Stated here so release builds can still reach Firebase. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Scanning the web dashboard's QR code to link it. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Lets the connect screen show whether the phone's Wi-Fi is on. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
     <application
         android:label="plantguard"
         android:name="${applicationName}"

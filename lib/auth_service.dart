@@ -68,7 +68,6 @@ class AuthService {
     required String username,
   }) async {
     final String cleanUser = username.trim();
-    final String cleanEmail = email.trim().toLowerCase();
 
     try {
       // Source.server, not the default cache-then-server: an offline read
@@ -82,19 +81,26 @@ class AuthService {
           .timeout(_timeout);
       if (byName.docs.isNotEmpty) return 'That username is already taken.';
 
-      // Email is checked against our own collection rather than
-      // fetchSignInMethodsForEmail(), which returns an empty list on modern
-      // projects because email enumeration protection is on by default - it
-      // would report every address as free.
-      final QuerySnapshot<Map<String, dynamic>> byEmail = await _db
-          .collection('users')
-          .where('email', isEqualTo: cleanEmail)
-          .limit(1)
-          .get(const GetOptions(source: Source.server))
-          .timeout(_timeout);
-      if (byEmail.docs.isNotEmpty) {
-        return 'An account already exists with that email.';
-      }
+      // The EMAIL is deliberately NOT checked here.
+      //
+      // It used to be, against this same collection. The problem is that
+      // Firestore and Firebase Auth drift apart: deleting a user in the
+      // Authentication console does NOT delete their users/{uid} document,
+      // so a stale record keeps reporting "email already in use" for an
+      // address that is actually free. That is maddening during development
+      // and there is no way for the user to get past it.
+      //
+      // The email is left to createUserWithEmailAndPassword(), which is
+      // authoritative and cannot go stale: it returns 'email-already-in-use'
+      // if and only if an account really exists.
+      //
+      // The trade-off is honest - a duplicate email is now caught AFTER the
+      // code is verified rather than before. Correctness beats early
+      // feedback here.
+      //
+      // (fetchSignInMethodsForEmail() is not an option either: email
+      // enumeration protection is on by default on new projects, so it
+      // returns an empty list for every address.)
 
       return null;
     } on TimeoutException {
@@ -223,6 +229,27 @@ class AuthService {
   }
 
   Future<void> signOut() => _auth.signOut();
+
+  /// Changes the name the app greets you with. Signing in still uses the
+  /// username chosen at sign-up - that lives in Firestore and is untouched.
+  /// Returns null on success, or a message to show.
+  Future<String?> updateDisplayName(String name) async {
+    final User? user = _auth.currentUser;
+    if (user == null) return 'You are not signed in.';
+    final String clean = name.trim();
+    if (clean.isEmpty) return 'Please enter a name.';
+    if (clean.length > 40) return 'Keep the name under 40 characters.';
+    try {
+      await user.updateDisplayName(clean).timeout(_timeout);
+      await user.reload().timeout(_timeout);
+      return null;
+    } on TimeoutException {
+      return _timeoutMessage;
+    } catch (e) {
+      debugPrint('AuthService.updateDisplayName: $e');
+      return 'Could not save your name. Please try again.';
+    }
+  }
 
   // =====================================================================
   // PROFILE

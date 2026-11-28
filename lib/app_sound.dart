@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Sound and haptics for the whole app.
 ///
@@ -62,9 +63,24 @@ class AppSound {
   final Map<String, int> _failures = <String, int>{};
   static const int _maxFailures = 3;
 
+  // ---------------------------------------------------------------------
+  //  THE THREE SWITCHES
+  //
+  //  Separate on purpose, because they fail differently. Someone in a
+  //  library wants silence but still wants the phone to tick under their
+  //  thumb; someone who finds the ambient bed grating still wants to hear
+  //  that a pairing succeeded. One "sound off" switch would force all three
+  //  together, and the first thing anyone would do is turn it off for good.
+  //
+  //  Read back from disk by [init], so a choice survives a restart.
+  // ---------------------------------------------------------------------
   bool soundEnabled = true;
   bool hapticsEnabled = true;
   bool musicEnabled = true;
+
+  static const String _kSound = 'pg_sound_enabled';
+  static const String _kHaptics = 'pg_haptics_enabled';
+  static const String _kMusic = 'pg_music_enabled';
 
   /// Effects sit near full volume; the ambient bed stays well underneath.
   double sfxVolume = 0.9;
@@ -73,15 +89,59 @@ class AppSound {
   bool _ambientRunning = false;
   bool get isAmbientPlaying => _ambientRunning;
 
+  /// How many screens currently want the ambient bed. A new dashboard is
+  /// built before the old one is disposed, so a plain start/stop pair let
+  /// the OLD screen's dispose stop the music the NEW one had just started -
+  /// the "music sometimes turns off" bug. Counting owners fixes it.
+  int _ambientOwners = 0;
+
+  /// For screens: hold the ambient bed while this screen is alive.
+  Future<void> retainAmbient() async {
+    _ambientOwners++;
+    await startAmbient();
+  }
+
+  /// Pair with [retainAmbient] in dispose.
+  Future<void> releaseAmbient() async {
+    if (_ambientOwners > 0) _ambientOwners--;
+    if (_ambientOwners == 0) await stopAmbient();
+  }
+
+  /// When the last sound of each effect started, so one action that fires
+  /// the same sound twice (a button's own click plus the screen's) plays it
+  /// once.
+  final Map<String, DateTime> _lastPlayed = <String, DateTime>{};
+  static const Duration _dedupeWindow = Duration(milliseconds: 150);
+
   bool _ready = false;
 
   Future<void> init() async {
     if (_ready) return;
+    // Preferences FIRST. Loading them after the players are built would let
+    // the splash whoosh fire before the setting that silences it is known,
+    // which is the one sound a muted user would certainly notice.
+    await _loadPrefs();
     try {
       for (int i = 0; i < _poolSize; i++) {
         final AudioPlayer p = AudioPlayer(playerId: 'pg_sfx_$i');
         await p.setReleaseMode(ReleaseMode.stop);
         await p.setVolume(sfxVolume);
+        // WHY THE BACKGROUND MUSIC KEPT STOPPING.
+        //
+        // By default every audioplayers player asks Android for exclusive
+        // audio focus. So each tap or whoosh "took" focus from the ambient
+        // player, Android told the ambient player it had lost focus
+        // (onAudioFocusChange(-1) in the log) and it stopped. Effects now
+        // request no focus at all and simply mix over the music.
+        try {
+          await p.setAudioContext(AudioContext(
+            android: const AudioContextAndroid(
+              audioFocus: AndroidAudioFocus.none,
+            ),
+          ));
+        } catch (e) {
+          debugPrint('AppSound: could not set effect audio context ($e)');
+        }
         _pool.add(p);
       }
       await _music.setReleaseMode(ReleaseMode.loop); // seamless looping
@@ -90,6 +150,45 @@ class AppSound {
     } catch (e) {
       debugPrint('AppSound.init: $e');
     }
+  }
+
+  /// Missing or unreadable preferences mean the defaults stand: everything
+  /// on. Silence is never the result of a failure here - someone who never
+  /// chose mute should not be left wondering why the app went quiet.
+  Future<void> _loadPrefs() async {
+    try {
+      final SharedPreferences p = await SharedPreferences.getInstance();
+      soundEnabled = p.getBool(_kSound) ?? true;
+      hapticsEnabled = p.getBool(_kHaptics) ?? true;
+      musicEnabled = p.getBool(_kMusic) ?? true;
+    } catch (e) {
+      debugPrint('AppSound._loadPrefs: $e');
+    }
+  }
+
+  Future<void> _save(String key, bool value) async {
+    try {
+      final SharedPreferences p = await SharedPreferences.getInstance();
+      await p.setBool(key, value);
+    } catch (e) {
+      // The switch still works for this session, it just will not be
+      // remembered. Not worth interrupting anyone over.
+      debugPrint('AppSound._save($key): $e');
+    }
+  }
+
+  /// Silences taps, confirmations, errors and transition whooshes.
+  /// Haptics and the ambient bed are unaffected.
+  Future<void> setSoundEnabled(bool value) async {
+    soundEnabled = value;
+    await _save(_kSound, value);
+  }
+
+  /// The tick under the thumb. Independent of [setSoundEnabled], so the app
+  /// can be silent and still feel responsive.
+  Future<void> setHapticsEnabled(bool value) async {
+    hapticsEnabled = value;
+    await _save(_kHaptics, value);
   }
 
   Future<void> dispose() async {
@@ -225,9 +324,12 @@ class AppSound {
     } catch (_) {}
   }
 
-  /// For a settings toggle.
+  /// The looping ambient bed. Takes effect at once rather than at the next
+  /// screen: turning it off while it is playing should stop it, not queue
+  /// the change behind whatever is already running.
   Future<void> setMusicEnabled(bool value) async {
     musicEnabled = value;
+    await _save(_kMusic, value);
     if (value) {
       await startAmbient();
     } else {
@@ -262,6 +364,13 @@ class AppSound {
       }
       return false;
     }
+
+    // DOUBLE SOUNDS. Many buttons play a click from PressableScale AND
+    // from their own handler; the same effect inside 150ms is one sound.
+    final DateTime now = DateTime.now();
+    final DateTime? last = _lastPlayed[asset];
+    if (last != null && now.difference(last) < _dedupeWindow) return true;
+    _lastPlayed[asset] = now;
 
     final AudioPlayer? p = _take();
     if (p == null) {
